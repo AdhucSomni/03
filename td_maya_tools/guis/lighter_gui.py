@@ -59,7 +59,6 @@ from td_maya_tools.guis.maya_gui_utils import get_maya_window
 from td_maya_tools.guis import light_gui
 from td_maya_tools.guis import maya_gui_utils
 reload(maya_gui_utils)
-from td_maya_tools.guis.light_gui import LighterGUI
 from td_maya_tools.guis.maya_gui_utils import HLine
 
 #----------------------------------------------------------------------------------------#
@@ -241,6 +240,39 @@ class SpotLightLayout(QtWidgets.QDialog):
 
         # Change color to users selection
         affect_light(self.spotlight, colors=(self.r, self.g, self.b))
+
+
+class LighterGUI(QtWidgets.QDialog):
+    """
+    This class creates
+    """
+
+    def __init__(self):
+        """
+        Finds the spotlight in the scene and displays the GUI interface
+        """
+        QtWidgets.QDialog.__init__(self, parent=get_maya_window())
+        self.light_node = None
+        self.main_vb = QtWidgets.QVBoxLayout(self)
+
+    def init_gui(self):
+        """
+        Finds the spotlight in the scene and displays the GUI interface
+            """
+        sel = cmds.ls(type='spotLight')
+
+        if sel:
+            self.light_node = sel[0]
+            spotlight_layout = SpotLightLayout(self.light_node)
+            spotlight_layout.build_layout()
+
+            self.main_vb.addWidget(spotlight_layout)
+
+            self.setGeometry(300, 300, 250, 150)
+            self.setWindowTitle('Light GUI')
+            self.show()
+        else:
+            cmds.warning('No spotlight in scene')
 
 
 
