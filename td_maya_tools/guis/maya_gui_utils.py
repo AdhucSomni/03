@@ -63,3 +63,13 @@ class HLine(QtWidgets.QFrame):
         This method sets the frame style so it shows up as a horizontal line.
         """
         self.setFrameStyle(QtWidgets.QFrame.HLine)
+
+class Vline(QtWidgets.QFrame):
+    """
+    This class makes a vertical line for a GUI.
+    """
+    def make_line(self):
+        """
+        this method sets the frame style so it shows up as a vertical line.
+        """
+        self.setFrameStyle(QtWidgets.QFrame.VLine)
