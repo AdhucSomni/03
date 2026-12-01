@@ -43,130 +43,132 @@
 
 # Default Python Imports
 import maya.cmds as cmds
-
+from xml.dom import minidom
+import xml.etree.ElementTree as et
 # Imports That You Wrote
 
 #----------------------------------------------------------------------------------------#
 #--------------------------------------------------------------------------- FUNCTIONS --#
 
-def affect_light(spotlight = None, colors = None, intensity = None,
-                 cone_angle = None):
+def affect_light(spotlight_node=None, colors=None,
+                 intensity=None,cone_angle=None):
     """
-    This function checks the variables passed in and then passes them to future function if
-    variables are relevant
-
-    :param spotlight: The name of the spotlight node being passed in
-    :type spotlight: str
-    :param colors: The values of the color attribute for the spotlight node
-    :type colors: list
-    :param intensity: The intensity value of the spotlight node
-    :type intensity: float
-    :param cone_angle: The cone angle value of the spotlight node
-    :type cone_angle: float
-    :return: True
+    Checks if the spotlight_node is present and then uses other functions to affect the
+    spotlight.
+    :param spotlight_node: Name of the spotlight node
+    :type: str
+    :param colors: A list of values to apply to the spotlight color
+    :type: lst
+    :param intensity: An intensity value
+    :type: float
+    :param cone_angle: The cone angle in degrees
+    :type: float
     """
-
-    #checks to verify that the name of a spotlight node was passed in
-    if not spotlight:
-        cmds.warning('you must provide a name.')
+    # Checks if spotlight_node exists
+    if spotlight_node:
+        if cmds.objExists(spotlight_node):
+            #Checks if other nodes exist
+            if colors:
+                update_light_color(spotlight_node, colors)
+            if intensity:
+                update_light_intensity(spotlight_node, intensity)
+            if cone_angle:
+                update_light_cone_angle(spotlight_node, cone_angle)
+            return True
+        else:
+            cmds.warning('Spotlight does not exist')
+            return None
+    else:
+        cmds.warning('No spotlight node selected')
         return None
 
-    # checks to verify that the spotlight object exists in the scene
-    if not cmds.objExists(spotlight):
-        cmds.warning('Spotlight does not exist in scene.')
-        return None
-
-    # checks to verify that color values were passed in, then passes them to update_light_color
-    if colors is not None:
-        update_light_color(spotlight, colors)
-
-    # checks to verify that an intensity value was passed in, then passes it to update_light_intensity
-    if intensity is not None:
-        update_light_intensity(spotlight, intensity)
-
-    # checks to verify that a cone angle value was passed in, then passes it to update_light_cone_angle
-    if cone_angle is not None:
-        update_light_cone_angle(spotlight, cone_angle)
-
-    return True
-
-def update_light_color(spotlight= None, colors = None):
+def update_light_color(spotlight_node=None, color_values=None):
     """
-    This function checks the variables passed in, then uses the values of the variables to
-    edit a spotlight node's rgb values.
-    :param spotlight: The name of the spotlight node being passed in
-    :type spotlight: str
-    :param colors: The values of the color attributes for the spotlight node
-    :type colors: list
-    :return: True
+    Changes the spotlight color.
+    :param spotlight_node: Name of the spotlight node
+    :type: str
+    :param color_values: A list of values to apply to the spotlight color
+    :type: list
     """
-
-    #checks to verify the function was passed the spotlight value from affect_light
-    if not spotlight:
-        cmds.warning('The function is missing the spotlight argument.')
+    #Checks if both nodes exist
+    if spotlight_node and color_values:
+        cmds.spotLight(spotlight_node, rgb = color_values, edit = True)
+        return None
+    else:
+        cmds.warning('The spotlight node or color value does not exist')
         return None
 
-    #checks to verify the function was passed the color value from affect_light
-    if not colors:
-        cmds.warning('The function is missing the colors argument.')
-        return None
-
-    #gets the value from the color argument and uses an index to update the RGB values of the spotlight
-    cmds.setAttr(f"{spotlight}.colorR", colors[0])
-    cmds.setAttr(f"{spotlight}.colorG", colors[1])
-    cmds.setAttr(f"{spotlight}.colorB", colors[2])
-    return True
-
-def update_light_intensity(spotlight = None, intensity = None):
+def update_light_intensity(spotlight_node=None, intensity_value = None):
     """
-    This function checks the variables passed in, then uses the values of the variables to
-    edit a spotlight node's intensity value.
-    :param spotlight: The name of the spotlight node being passed in
-    :type spotlight: str
-    :param intensity: The intensity value of the spotlight node
-    :type intensity: float
-    :return:
+    Changes the spotlight intensity.
+    :param spotlight_node: Name of the spotlight node
+    :type: str
+    :param intensity_value: An intensity value of a spotlight
+    :type: float
     """
-
-    #checks to verify the function was passed the spotlight value from affect_light
-    if not spotlight:
-        cmds.warning('The function is missing the spotlight argument.')
+    # Checks if both nodes exist
+    if spotlight_node and intensity_value:
+        cmds.spotLight(spotlight_node, intensity = intensity_value, edit = True)
+        return True
+    else:
+        cmds.warning('The spotlight node or intensity value does not exist')
         return None
 
-    #checks to verify the function was passed the intensity value from affect_light
-    if not intensity:
-        cmds.warning('The function is missing the intensity argument.')
-        return None
-
-    #changes the spotlight's intensity value based on the values passed in.
-    cmds.setAttr(f"{spotlight}.intensity", intensity)
-    return True
-
-def update_light_cone_angle(spotlight, cone_angle = None):
+def update_light_cone_angle(spotlight_node=None, cone_angle = None):
     """
-    This function checks the variables passed in, then uses the values of the variables to
-    edit a spotlight node's cone angle value.
-    :param spotlight: The name of the spotlight node being passed in
-    :type spotlight: str
-    :param cone_angle: The cone angle value of the spotlight node
-    :type cone_angle: float
-    :return: True
+    Changes the spotlight's cone angle.
+    :param spotlight_node: Name of the spotlight node
+    :type: str
+    :param cone_angle: A cone angle value of a spotlight
+    :type: float
     """
-
-    #checks to verify the function was passed the spotlight value from affect_light
-    if not spotlight:
-        cmds.warning('The function is missing the spotlight argument.')
+    # Checks if both nodes exist
+    if spotlight_node and cone_angle:
+        cmds.spotLight(spotlight_node, coneAngle = cone_angle, edit = True)
+        return True
+    else:
+        cmds.warning('The spotlight node or the cone angle does not exist')
         return None
 
-    #check to verify the function was passed the cone_angle value from affect_light
-    if not cone_angle:
-        cmds.warning('The function is missing the cone angle argument.')
+def read_light_xml(file_path=None):
+    """
+    This function reads the XML file puts the contents into a dictionary.  The dictionary
+    passed in is expected to look something like this:
+    <lights>
+        <maya_lights>
+            <someLight01>
+                <color value="1.0,0.0,0.0"/>
+                <cone_angle value="40.0"/>
+                <intensity value="3.0"/>
+                <translation value="-2.0,1.0,0.0"/>
+                <rotation value="0.0,0.0,0.0"/>
+            </someLight01>
+        <maya_lights>
+    <lights>
+    for example:
+        dict['maya_lights]['someLight'][color] = '1.0,0.0,0.0'
+
+    :param file_path: The full path on disk to the file.
+    :type: str
+
+    :return: A dictionary with the translation information.
+    :type: dict
+    """
+    # Check the arguments.
+    if not file_path:
+        print('You must supply a file path for the file.')
         return None
 
-    #changes the spotlight's cone angle based on the values passed in.
-    cmds.setAttr(f"{spotlight}.coneAngle", cone_angle)
-    return True
-
-#----------------------------------------------------------------------------------------#
-#----------------------------------------------------------------------------- CLASSES --#
-
+    # Read in the XML data.
+    auto_dict = Autovivification()
+    xml_fh = et.parse(file_path)
+    root = xml_fh.getroot()
+    for group_elem in root:
+        group_name = group_elem.tag
+        for light_elem in group_elem:
+            light_name = light_elem.tag
+            for attr_elem in light_elem:
+                attr_name = attr_elem.tag
+                attr_value = attr_elem.attrib.get('value')
+                auto_dict[group_name][light_name][attr_name] = attr_value
+    return auto_dict

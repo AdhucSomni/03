@@ -1,50 +1,30 @@
 #!/usr/bin/env python
-#SETMODE 777
+# SETMODE 777
 
-#----------------------------------------------------------------------------------------#
-#------------------------------------------------------------------------------ HEADER --#
+# ----------------------------------------------------------------------------------------#
+# ------------------------------------------------------------------------------ HEADER --#
 
 """
 :author:
-    Lazarus Avila-Fisher
-
+    Audrey Fuex and Ayden Maher
+    ajm230018
+    axf230029
 :synopsis:
-    This module makes a GUI used to change the color, intensity,
-        and cone angle values of a spotlight.
+    This module creates the layout and logic for a spotlight editor.
 
 :description:
-    This modules contains two classes to change values of a spotlight in maya through a GUI.
-
-
-    SpotLightLayout contains six methods to construct a gui layout, edit its layout, and change the
-        intensity, color, and cone angle values of a spotlight:
-
-        def build_layout(): locates a spotlight in a maya scene and uses build_color_layout
-            and build_intensity_layout to customize the GUI.
-
-        def build_color_layout(): inherits from maya_gui_utils to format the color section of
-            the gui, while also adding buttons and widgets to edit and display the light's color
-
-        def build_intensity_layout(): inherits from maya_gui_utils to format the intensity section
-            of the gui, while also adding buttons and widgets to edit and display the
-                light's intensity.
-
-        def intensity_changed(): inherits from lighter.py and def affect_light(): to add
-            functionality to the guis intensity section.
-
-        def cone_angle_changed(): inherits from lighter.py and def affect_light(): to add
-            functionality to the guis cone angle section.
-
-        def color_picker(): opens a color swatch for the user to select light colors.
-
-    LighterGUI contains the def init_gui(): method to display the GUI to the user.
+    The module will create three seperate layouts that will modify a maya spotlight.
+    These layouts will include the intenstiy, cone angle, and color.
 
 :applications:
-    This module requires Maya to run the script.
+    Maya
+
+:see_also:
+    It will be apart of three seperate modules
 """
 
-#----------------------------------------------------------------------------------------#
-#----------------------------------------------------------------------------- IMPORTS --#
+# ----------------------------------------------------------------------------------------#
+# ----------------------------------------------------------------------------- IMPORTS --#
 
 # Default Python Imports
 import maya.cmds as cmds
@@ -54,19 +34,22 @@ from PySide6.QtGui import QColor
 #Delete later
 from importlib import reload
 # Imports That You Wrote
-from td_maya_tools.guis.lighter import affect_light
+from td_maya_tools.guis import lighter
+reload(lighter)
+from td_maya_tools.guis.lighter import affect_light, read_light_xml
 from td_maya_tools.guis.maya_gui_utils import get_maya_window
 from td_maya_tools.guis import light_gui
 from td_maya_tools.guis import maya_gui_utils
 reload(maya_gui_utils)
 from td_maya_tools.guis.maya_gui_utils import HLine
-
-#----------------------------------------------------------------------------------------#
-#--------------------------------------------------------------------------- FUNCTIONS --#
+from td_maya_tools.guis.lighter import Autovivification
 
 
-#----------------------------------------------------------------------------------------#
-#----------------------------------------------------------------------------- CLASSES --#
+# ----------------------------------------------------------------------------------------#
+# --------------------------------------------------------------------------- FUNCTIONS --#
+
+# ----------------------------------------------------------------------------------------#
+# ----------------------------------------------------------------------------- CLASSES --#
 
 class SpotLightLayout(QtWidgets.QDialog):
     """
@@ -253,7 +236,16 @@ class LighterGUI(QtWidgets.QDialog):
         """
         QtWidgets.QDialog.__init__(self, parent=get_maya_window())
         self.light_node = None
-        self.main_vb = QtWidgets.QVBoxLayout(self)
+        self.light_lst = None
+        self.light_color_lbl = None
+        self.cone_angle_le = None
+        self.intensity_le = None
+        self.translation_le = None
+        self.rotation_le = None
+
+        self.lights_dict = None
+
+        self.main_hb = QtWidgets.QHBoxLayout(self)
 
     def init_gui(self):
         """
@@ -266,13 +258,123 @@ class LighterGUI(QtWidgets.QDialog):
             spotlight_layout = SpotLightLayout(self.light_node)
             spotlight_layout.build_layout()
 
-            self.main_vb.addWidget(spotlight_layout)
+
+            self.main_hb.addWidget(spotlight_layout)
+            self.main_hb.addLayout(self.build_xml_layout())
 
             self.setGeometry(300, 300, 250, 150)
             self.setWindowTitle('Light GUI')
             self.show()
         else:
             cmds.warning('No spotlight in scene')
+    def build_xml_layout(self):
+        """
+        This method build the layout for the xml dictionary and returns it
+        :return: Layout
+        """
+        #Make main layout
+        xml_vb = QtWidgets.QVBoxLayout(self)
+
+        #Make light list
+        self.light_lst = QtWidgets.QListWidget()
+        self.light_lst.itemClicked.connect(self.list_view_item_clicked)
+
+        #Make Layout for Attributes
+        self.attr_frm = QtWidgets.QFormLayout()
+
+        #Add Line edits
+        self.light_color_lbl = QtWidgets.QLabel()
+        self.light_color_lbl.setFixedSize(100, 25)
+        self.cone_angle_le = QtWidgets.QLineEdit()
+        self.intensity_le = QtWidgets.QLineEdit()
+        self.translation_le = QtWidgets.QLineEdit()
+        self.rotation_le = QtWidgets.QLineEdit()
+
+        #Add to form layout
+        self.attr_frm.addRow('Color', self.light_color_lbl)
+        self.attr_frm.addRow('Cone Angle', self.cone_angle_le)
+        self.attr_frm.addRow('Intensity', self.intensity_le)
+        self.attr_frm.addRow('Translation', self.translation_le)
+        self.attr_frm.addRow('Rotation', self.rotation_le)
+
+        #Add Read XML button
+        xml_btn = QtWidgets.QPushButton('Read XML')
+        xml_btn.clicked.connect(self.read_xml_clicked)
+
+        #Add Apply and Cancel Button Widgets
+        options_hb = QtWidgets.QHBoxLayout()
+        apply_btn = QtWidgets.QPushButton('Apply')
+        cancel_btn = QtWidgets.QPushButton('Cancel')
+        options_hb.addWidget(apply_btn)
+        options_hb.addWidget(cancel_btn)
+
+        #Add stuff to main layout
+        xml_vb.addWidget(self.light_lst)
+        xml_vb.addLayout(self.attr_frm)
+        xml_vb.addWidget(xml_btn)
+        xml_vb.addLayout(options_hb)
+
+        return xml_vb
+    def read_xml_clicked(self):
+        """
+        This method reads the xml dictionary and makes one in python
+        :return: True
+        """
+        #Get file Path
+        file_path, _ = QtWidgets.QFileDialog.getOpenFileName(caption='Open File',
+                                                             dir='C:/Users',
+                                                             filter='XML Files (*.xml)')
+        if not file_path:
+            return None
+
+        #Apply file path to read xml
+        self.lights_dict = read_light_xml(file_path)
+
+        #Add items to list widgets
+        for maya_lights in self.lights_dict:
+            for attr in self.lights_dict[maya_lights]:
+                self.light_lst.addItem(attr)
+        return True
+
+
+    def list_view_item_clicked(self):
+        """
+        This method changes the values of the line edits
+        :return: True
+        """
+        #Grab selected item
+        selected_item = self.light_lst.selectedItems()
+        line_edit_lst = [self.light_color_lbl, self.cone_angle_le, self.intensity_le,
+                         self.translation_le, self.rotation_le]
+
+        #Sort dictionary into line edits
+        counter= 0
+        for maya_lights in self.lights_dict:
+            for attr in self.lights_dict[maya_lights][selected_item[0].text()]:
+                if counter == 0:
+                    color_txt = self.lights_dict[maya_lights][selected_item[0].text()][
+                        attr]
+                    color_lst = color_txt.split(',')
+                    float_list = [float(x) for x in color_lst]
+
+                    self.light_color_lbl.setStyleSheet(
+                        f"background-color: rgb({int(float_list[0]*255)},"
+                        f" {int(float_list[1]*255)}, "
+                        f"{int(float_list[2]*255)}"");")
+                    counter += 1
+                    continue
+                line_edit_lst[counter].setText(self.lights_dict[maya_lights]
+                                               [selected_item[0].text()][attr])
+                counter += 1
+            counter = 0
+
+
+
+
+
+
+
+
 
 
 
