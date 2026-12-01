@@ -49,10 +49,18 @@
 # Default Python Imports
 import maya.cmds as cmds
 from PySide6 import QtWidgets, QtGui
-
+from PySide6.QtWidgets import QColorDialog
+from PySide6.QtGui import QColor
+#Delete later
+from importlib import reload
 # Imports That You Wrote
-from td_maya_tools.lighter import affect_light
-from td_maya_tools.guis.maya_gui_utils import get_maya_window, HLine
+from td_maya_tools.guis.lighter import affect_light
+from td_maya_tools.guis.maya_gui_utils import get_maya_window
+from td_maya_tools.guis import light_gui
+from td_maya_tools.guis import maya_gui_utils
+reload(maya_gui_utils)
+from td_maya_tools.guis.light_gui import LighterGUI
+from td_maya_tools.guis.maya_gui_utils import HLine
 
 #----------------------------------------------------------------------------------------#
 #--------------------------------------------------------------------------- FUNCTIONS --#
@@ -61,175 +69,178 @@ from td_maya_tools.guis.maya_gui_utils import get_maya_window, HLine
 #----------------------------------------------------------------------------------------#
 #----------------------------------------------------------------------------- CLASSES --#
 
-class SpotLightLayout(QtWidgets.QGridLayout):
+class SpotLightLayout(QtWidgets.QDialog):
     """
-    This class makes a layout for editing a spotlight.
+    This class creates the layout for the spotlight adjustment GUI
     """
 
     def __init__(self, shape_node=None):
-        """
-        :param shape_node: The shape node of a spotlight
-        :type shape_node: str
-        """
-        QtWidgets.QGridLayout.__init__(self)
-        self.sl_shape = shape_node
-        self.light_color = None
-        self.intensity_sect = None
-        self.cone_angle_sect = None
+        QtWidgets.QDialog.__init__(self, parent=get_maya_window())
+        self.main_vb = QtWidgets.QVBoxLayout(self)
+        self.spotlight = shape_node
+        self.intensity_le = None
+        self.cone_angle_le = None
+        self.color_preview_lbl = None
+        self.r = None
+        self.g = None
+        self.b = None
 
     def build_layout(self):
         """
-        This method builds the layout for the color and intensity sections.
-
+        Creates the Main GUI layout and verifies if a spotlight exists
         :return: True
         """
-        # Make sure that a light exists.
-        if not cmds.objExists(self.sl_shape):
-            cmds.warning('No spotlight exists in the scene.')
+        if self.spotlight:
+
+            # Creates label for spotlight
+            spotlight_transform = cmds.listRelatives(self.spotlight, parent=True)
+            light_lbl = QtWidgets.QLabel(spotlight_transform[0], self)
+            light_lbl.setStyleSheet("font-size: 14pt; font-weight: bold;")
+
+            #Makes lines to seperate layouts
+            lbl_line = HLine()
+            lbl_line.make_line()
+            color_line = HLine()
+            color_line.make_line()
+
+            # Adds Widgets to main Layout
+            self.main_vb.addWidget(light_lbl)
+            self.main_vb.addWidget(lbl_line)
+            self.main_vb.addLayout(self.build_color_layout())
+            self.main_vb.addWidget(color_line)
+            self.main_vb.addLayout(self.build_intensity_layout())
+            return True
+        else:
+            cmds.warning('No spotlight in scene')
             return None
-
-        # Get the transform node from the shape node.
-        parents = cmds.listRelatives(self.sl_shape, parent=True)
-        trans_node = parents[0]
-        name_lbl = QtWidgets.QLabel(trans_node)
-        self.addWidget(name_lbl, 0, 0)
-
-        # Add the color and intensity layouts.
-        self.addLayout(self.build_color_layout(), 1, 0)
-        self.addLayout(self.build_intensity_layout(), 2, 0)
-        return True
 
     def build_color_layout(self):
         """
-        This method builds the color section layout.
-
-        :return: The color layout
-        :rtype: QtWidgets.QGridLayout
+        Creates GUI layout for the color selection
+        :return: Layout created
         """
-        color_layout = QtWidgets.QGridLayout()
+        # Creates the HBox and Vbox layouts for the color and label
+        color_vb = QtWidgets.QVBoxLayout(self)
+        label_hb = QtWidgets.QHBoxLayout()
+        color_hb = QtWidgets.QHBoxLayout()
 
-        # Add a Hline.
-        horz_line = HLine()
-        horz_line.make_line()
-        color_layout.addWidget(horz_line, 0, 0, 1, 2)
+        # Creates the label and button for the color selection
+        color_title_lbl = QtWidgets.QLabel('Set Light Color')
+        color_picker_btn = QtWidgets.QPushButton('Open Picker')
 
-        # Add a label
-        color_lbl = QtWidgets.QLabel('Set light color:')
-        color_layout.addWidget(color_lbl, 1, 0, 1, 2)
+        # Creates box label for the color
+        self.color_preview_lbl = QtWidgets.QLabel()
+        self.color_preview_lbl.setFixedSize(100, 25)
 
-        # Add a button that opens the color picker.
-        color_btn = QtWidgets.QPushButton('Pick Color Here')
-        color_btn.clicked.connect(self.open_color_picker)
-        color_layout.addWidget(color_btn, 2, 0)
+        #Gets default color values
+        r = cmds.getAttr(f'{self.spotlight}.colorR') * 255
+        g = cmds.getAttr(f'{self.spotlight}.colorG') * 255
+        b = cmds.getAttr(f'{self.spotlight}.colorB') * 255
 
-        # A widget using a swatch that shows the light's current color.
-        red, green, blue = cmds.getAttr(f'{self.sl_shape}.color')[0]
-        swatch_color = QtGui.QColor.fromRgbF(red, green, blue)
-        self.light_color = QtWidgets.QLabel()
-        self.light_color.setFixedSize(60, 30)
-        self.light_color.setStyleSheet(f'background-color {swatch_color.name()}')
-        color_layout.addWidget(self.light_color, 2, 1)
+        #Displays default color values on to labek
+        self.color_preview_lbl.setStyleSheet(f"background-color: rgb({r}, {g}, {b})")
 
-        return color_layout
+        #Connects color button to color picker
+        color_picker_btn.clicked.connect(self.open_color_picker)
 
+        # Adds the label and button to their HBox layouts
+        label_hb.addWidget(color_title_lbl)
+        color_hb.addWidget(color_picker_btn)
+        color_hb.addWidget(self.color_preview_lbl)
+
+        # Adds the HBox layouts to the VBox layout
+        color_vb.addLayout(label_hb)
+        color_vb.addLayout(color_hb)
+
+        return color_vb
     def build_intensity_layout(self):
         """
-        This method builds the intensity and cone angle section.
-
-        :return: The intensity layout
-        :rtype: QtWidgets.QGridLayout
+        Creates GUI layout for the intensity selection
+        :return: Layout created
         """
-        intensity_layout = QtWidgets.QGridLayout()
 
-        # Add a Hline.
-        line = HLine()
-        line.make_line()
-        intensity_layout.addWidget(line, 0, 0, 1, 2)
+        # Create Layouts
+        intensity_vb = QtWidgets.QVBoxLayout(self)
+        label_hb = QtWidgets.QHBoxLayout()
+        intensity_hb = QtWidgets.QHBoxLayout()
 
-        # Add section labels
-        intensity_lbl = QtWidgets.QLabel('Intensity:')
-        cone_angle_lbl = QtWidgets.QLabel('Cone Angle:')
-        intensity_layout.addWidget(intensity_lbl, 1, 0)
-        intensity_layout.addWidget(cone_angle_lbl, 2, 0)
+        # Create intensity and cone angle widgets
+        intensity_lbl = QtWidgets.QLabel('Set Intensity')
+        cone_lbl = QtWidgets.QLabel('Set Cone Angle')
 
-        # Add the intensity section.
-        self.intensity_sect = QtWidgets.QDoubleSpinBox()
-        self.intensity_sect.setRange(0, 1000)
-        self.intensity_sect.setValue(cmds.getAttr(f'{self.sl_shape}.intensity'))
-        self.intensity_sect.valueChanged.connect(self.intensity_changed)
-        intensity_layout.addWidget(self.intensity_sect, 1, 1)
+        #Adds widgets to the Label Hbox
+        label_hb.addWidget(intensity_lbl)
+        label_hb.addWidget(cone_lbl)
 
-        # Add the cone angle section.
-        self.cone_angle_sect = QtWidgets.QDoubleSpinBox()
-        self.cone_angle_sect.setRange(0, 180)
-        self.cone_angle_sect.setValue(cmds.getAttr(f'{self.sl_shape}.coneAngle'))
-        self.cone_angle_sect.valueChanged.connect(self.cone_angle_changed)
-        intensity_layout.addWidget(self.cone_angle_sect, 2, 1)
+        # Creates line edit for intensity and connects it to affect_light function
+        self.intensity_le = QtWidgets.QLineEdit()
+        intensity_val = cmds.getAttr(f'{self.spotlight}.intensity')
+        self.intensity_le.setText(f'{intensity_val}')
+        self.intensity_le.editingFinished.connect(self.intensity_changed)
 
-        return intensity_layout
+        # Creates line edit for cone angle and connects it to affect_light function
+        self.cone_angle_le = QtWidgets.QLineEdit()
+        cone_val = cmds.getAttr(f'{self.spotlight}.coneAngle')
+        self.cone_angle_le.setText(f'{cone_val}')
+        self.cone_angle_le.editingFinished.connect(self.cone_angle_changed)
 
-    def intensity_changed(self, value):
+        # Adds both line edits to hBox layouts
+        intensity_hb.addWidget(self.intensity_le)
+        intensity_hb.addWidget(self.cone_angle_le)
+
+        # Adds both layouts to main layout
+        intensity_vb.addLayout(label_hb)
+        intensity_vb.addLayout(intensity_hb)
+
+        return intensity_vb
+
+    def intensity_changed(self):
         """
-        This method updates a light's intensity.
-
-        :param value: The updated intensity value
-        :type value: float
+        Updates the intensity of the light
         """
-        affect_light(spotlight=self.sl_shape, intensity=value)
+        new_in = float(self.intensity_le.text())
+        affect_light(self.spotlight, intensity=new_in)
 
-    def cone_angle_changed(self, value):
+    def cone_angle_changed(self):
         """
-        This method updates a light's cone angle.
-
-        :param value: The updated cone angle value
-        :type value: float
+        Updates the cone angle of the light
         """
-        affect_light(spotlight=self.sl_shape, cone_angle=value)
+        new_ca = float(self.cone_angle_le.text())
+        affect_light(self.spotlight, cone_angle=new_ca)
 
     def open_color_picker(self):
         """
-        This method opens a color menu, then updates the light's color.
+        Opens the color picker GUI for user to select a color
         """
-        # Open the color menu
-        new_color = QtWidgets.QColorDialog.getColor()
+        # If the light has a color, adjusts the rgb values to match it
+        if self.r is None or self.g is None or self.b is None:
+            maya_color = cmds.getAttr(f'{self.spotlight}.color')
+            self.r, self.g, self.b = maya_color[0]
 
-        # Add a user cancel if no color is chosen that leaves the color unchanged
-        if new_color.isValid():
-            # gets RGB values
-            red = new_color.redF()
-            green = new_color.greenF()
-            blue = new_color.blueF()
+        # Adjusts the Maya 0-1 float color to 0-255 ints
+        og_color = QColor(int(self.r * 255), int(self.g * 255), int(self.b * 255))
 
-            #updates light's color value
-            affect_light(spotlight=self.sl_shape, colors=[red, green, blue])
-            self.light_color.setStyleSheet(f'background-color: {new_color.name()}')
+        # Creates the pop up allowing user to select a color
+        user_color = QColorDialog.getColor(initial=og_color, parent = self,
+                                           title = 'Select Color')
+
+        if user_color.isValid():
+            # Collects the Maya 0-1 color float values
+            self.r = user_color.redF()
+            self.g = user_color.greenF()
+            self.b = user_color.blueF()
+
+            # Creates the int values for the color preview label
+            r_int = user_color.red()
+            g_int = user_color.green()
+            b_int = user_color.blue()
+
+            # Changes the preview label color to match current color
+            self.color_preview_lbl.setStyleSheet(
+            f"background-color: rgb({r_int}, {g_int}, {b_int});")
+
+        # Change color to users selection
+        affect_light(self.spotlight, colors=(self.r, self.g, self.b))
 
 
-class LighterGUI(QtWidgets.QDialog):
-    """
-    This class makes a GUI for editing a spotlight.
-    """
 
-    def __init__(self):
-        QtWidgets.QDialog.__init__(self, parent=get_maya_window())
-        self.spotlight_layout = None
-
-    def init_gui(self):
-        """
-        This method finds a spotlight and shows the GUI.
-        """
-        # Find the spotlight shapes in a scene
-        spotlight = cmds.ls(type='spotLight')
-
-        # Make the main layout.
-        main_vb = QtWidgets.QVBoxLayout(self)
-
-        # Make the layout for the  spotlight and add it.
-        self.spotlight_layout = SpotLightLayout(spotlight[0])
-        self.spotlight_layout.build_layout()
-        main_vb.addLayout(self.spotlight_layout)
-
-        # Add some stuff for the window.
-        self.setGeometry(300, 300, 300, 250)
-        self.setWindowTitle('Spotlight Editor')
-        self.show()
