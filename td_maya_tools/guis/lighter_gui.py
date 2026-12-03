@@ -27,6 +27,7 @@
 # ----------------------------------------------------------------------------- IMPORTS --#
 
 # Default Python Imports
+import os
 import maya.cmds as cmds
 from PySide6 import QtWidgets, QtGui
 from PySide6.QtWidgets import QColorDialog
@@ -36,12 +37,11 @@ from importlib import reload
 # Imports That You Wrote
 from td_maya_tools.guis import lighter
 reload(lighter)
-from td_maya_tools.guis.lighter import affect_light, read_light_xml
+from td_maya_tools.guis.lighter import affect_light, read_light_xml, apply_transformations
 from td_maya_tools.guis.maya_gui_utils import get_maya_window
-from td_maya_tools.guis import light_gui
 from td_maya_tools.guis import maya_gui_utils
 reload(maya_gui_utils)
-from td_maya_tools.guis.maya_gui_utils import HLine
+from td_maya_tools.guis.maya_gui_utils import HLine, Vline
 from td_maya_tools.guis.lighter import Autovivification
 
 
@@ -63,6 +63,7 @@ class SpotLightLayout(QtWidgets.QDialog):
         self.intensity_le = None
         self.cone_angle_le = None
         self.color_preview_lbl = None
+        self.light_cb = None
         self.r = None
         self.g = None
         self.b = None
@@ -79,6 +80,13 @@ class SpotLightLayout(QtWidgets.QDialog):
             light_lbl = QtWidgets.QLabel(spotlight_transform[0], self)
             light_lbl.setStyleSheet("font-size: 14pt; font-weight: bold;")
 
+            #create checkbox and place it next to the label
+            self.light_cb = QtWidgets.QCheckBox()
+            title_hb = QtWidgets.QHBoxLayout()
+            title_hb.addWidget(self.light_cb)
+            title_hb.addWidget(light_lbl)
+            title_hb.addStretch()
+
             #Makes lines to seperate layouts
             lbl_line = HLine()
             lbl_line.make_line()
@@ -86,7 +94,7 @@ class SpotLightLayout(QtWidgets.QDialog):
             color_line.make_line()
 
             # Adds Widgets to main Layout
-            self.main_vb.addWidget(light_lbl)
+            self.main_vb.addLayout(title_hb)
             self.main_vb.addWidget(lbl_line)
             self.main_vb.addLayout(self.build_color_layout())
             self.main_vb.addWidget(color_line)
@@ -242,8 +250,10 @@ class LighterGUI(QtWidgets.QDialog):
         self.intensity_le = None
         self.translation_le = None
         self.rotation_le = None
+        self.attr_frm = None
 
         self.lights_dict = None
+        self.spotlight_layouts = []
 
         self.main_hb = QtWidgets.QHBoxLayout(self)
 
@@ -251,22 +261,41 @@ class LighterGUI(QtWidgets.QDialog):
         """
         Finds the spotlight in the scene and displays the GUI interface
             """
+        # Patch to prevent multiple guis from being made, fix later
+        if self.spotlight_layouts:
+            self.show()
+            self.raise_()
+            return
+
         sel = cmds.ls(type='spotLight')
 
         if sel:
-            self.light_node = sel[0]
-            spotlight_layout = SpotLightLayout(self.light_node)
-            spotlight_layout.build_layout()
+            lights_layout = QtWidgets.QGridLayout()
 
+            i = 0
+            for light in sel:
+                spotlight_layout = SpotLightLayout(light)
+                spotlight_layout.build_layout()
+                spotlight_layout.setFixedWidth(235)
 
-            self.main_hb.addWidget(spotlight_layout)
+                self.spotlight_layouts.append(spotlight_layout)
+
+                lights_layout.addWidget(spotlight_layout, i // 3, i % 3)
+                i += 1
+
+            xml_line = Vline()
+            xml_line.make_line()
+            self.main_hb.addLayout(lights_layout)
+            self.main_hb.addWidget(xml_line)
+
             self.main_hb.addLayout(self.build_xml_layout())
 
-            self.setGeometry(300, 300, 250, 150)
+
             self.setWindowTitle('Light GUI')
             self.show()
         else:
             cmds.warning('No spotlight in scene')
+
     def build_xml_layout(self):
         """
         This method build the layout for the xml dictionary and returns it
@@ -304,7 +333,9 @@ class LighterGUI(QtWidgets.QDialog):
         #Add Apply and Cancel Button Widgets
         options_hb = QtWidgets.QHBoxLayout()
         apply_btn = QtWidgets.QPushButton('Apply')
+        apply_btn.clicked.connect(self.apply_clicked)
         cancel_btn = QtWidgets.QPushButton('Cancel')
+        cancel_btn.clicked.connect(self.close)
         options_hb.addWidget(apply_btn)
         options_hb.addWidget(cancel_btn)
 
@@ -315,6 +346,7 @@ class LighterGUI(QtWidgets.QDialog):
         xml_vb.addLayout(options_hb)
 
         return xml_vb
+
     def read_xml_clicked(self):
         """
         This method reads the xml dictionary and makes one in python
@@ -336,6 +368,47 @@ class LighterGUI(QtWidgets.QDialog):
                 self.light_lst.addItem(attr)
         return True
 
+    def apply_clicked(self):
+        """
+        This method applies the
+        """
+        selected = self.light_lst.selectedItems()
+        if not self.lights_dict or not selected:
+            self.display_message('No Settings', 'You must load some settings first')
+            return None
+
+        #get settings for clicked item
+        setting_name = selected[0].text()
+        for maya_lights in self.lights_dict:
+            settings = self.lights_dict[maya_lights][setting_name]
+
+        #convert to floats
+        color = list(map(float, settings['color'].split(',')))
+        cone_angle = float(settings['cone_angle'])
+        intensity = float(settings['intensity'])
+        translation = list(map(float, settings['translation'].split(',')))
+        rotation = list(map(float, settings['rotation'].split(',')))
+
+        #apply settings to checked layouts
+        for layout in self.spotlight_layouts:
+            if layout.light_cb.isChecked():
+                #update light
+                transform = cmds.listRelatives(layout.spotlight, parent=True)[0]
+                affect_light(layout.spotlight, colors=color, intensity=intensity,
+                             cone_angle=cone_angle)
+                apply_transformations(transform, translation,rotation)
+
+                #updates gui to match new settings
+                layout.r, layout.g, layout.b = color
+                layout.color_preview_lbl.setStyleSheet(
+                    f"background-color: rgb({int(color[0]*255)},"
+                    f"{int(color[1] * 255)}, {int(color[2] * 255)});")
+                layout.intensity_le.setText(f"{intensity}")
+                layout.cone_angle_le.setText(f"{cone_angle}")
+
+        self.display_message('Settings Applied', 'Your selected settings have been '
+                                                'applied')
+        return True
 
     def list_view_item_clicked(self):
         """
@@ -367,10 +440,24 @@ class LighterGUI(QtWidgets.QDialog):
                                                [selected_item[0].text()][attr])
                 counter += 1
             counter = 0
+        return True
 
+    @classmethod
+    def display_message(self, title = None, message=None):
+        """
+        Creates a pop-up dialog box to inform the user about the selection
 
+        :param title: Title of message box
+        :type: str
 
-
+        :param message: Message displayed in the box
+        :type: str
+        """
+        # Create message box and display it to the user
+        message_box = QtWidgets.QMessageBox()
+        message_box.setWindowTitle(title)
+        message_box.setText(message)
+        message_box.exec_()
 
 
 

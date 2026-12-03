@@ -42,6 +42,7 @@
 #----------------------------------------------------------------------------- IMPORTS --#
 
 # Default Python Imports
+import os
 import maya.cmds as cmds
 from xml.dom import minidom
 import xml.etree.ElementTree as et
@@ -130,6 +131,35 @@ def update_light_cone_angle(spotlight_node=None, cone_angle = None):
         cmds.warning('The spotlight node or the cone angle does not exist')
         return None
 
+def apply_transformations(trans_node=None, translation=None, rotation=None):
+    """
+    this function translates and rotates transform nodes.
+
+    :param trans_node: Name of the translation node
+    :type: str
+
+    :param translation: A list of translation values
+    :type: list of floats
+
+    :param: a list of rotation values
+    :type: list of floats
+
+    :return: Successful operation
+    """
+
+    #check the arguments
+    if not all ([trans_node, translation, rotation]):
+        cmds.warning('A transform node, translation values, and rotation values are required.')
+        return None
+
+    #check that trans_node exists
+    if not cmds.objExists(trans_node):
+        cmds.warning('Translation Node does not exist')
+
+    #apply translation and rotation, TEST, clean up
+    cmds.xform(trans_node, translation=translation, rotation=rotation, relative = True)
+    return True
+
 def read_light_xml(file_path=None):
     """
     This function reads the XML file puts the contents into a dictionary.  The dictionary
@@ -159,6 +189,11 @@ def read_light_xml(file_path=None):
         print('You must supply a file path for the file.')
         return None
 
+    #check file path.
+    if not os.path.isfile(file_path):
+        cmds.warning('the given path does not point to a valid file.')
+        return None
+
     # Read in the XML data.
     auto_dict = Autovivification()
     xml_fh = et.parse(file_path)
@@ -172,3 +207,17 @@ def read_light_xml(file_path=None):
                 attr_value = attr_elem.attrib.get('value')
                 auto_dict[group_name][light_name][attr_name] = attr_value
     return auto_dict
+
+# ----------------------------------------------------------------------------------------#
+# ----------------------------------------------------------------------------- CLASSES --#
+
+class Autovivification(dict):
+    """
+    This is a Python implementation of PERL's autovivification technique.
+    """
+    def __getitem__(self, item):
+        try:
+            return dict.__getitem__(self, item)
+        except KeyError:
+                value = self[item] = type(self)()
+                return value
