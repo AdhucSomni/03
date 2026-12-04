@@ -6,7 +6,10 @@
 
 """
 :author:
-    Lazarus Avila-Fisher
+    Audrey Fuex, Ayden Maher and Lazarus Avila-Fisher
+    ajm230018
+    axf230029
+    lxa240031
 
 :synopsis:
     This module changes the color, intensity, and cone angle values of a spotlight.
@@ -63,8 +66,9 @@ class HLine(QtWidgets.QFrame):
         This method sets the frame style so it shows up as a horizontal line.
         """
         self.setFrameStyle(QtWidgets.QFrame.HLine)
+        self.setFrameShadow(QtWidgets.QFrame.Shadow.Sunken)
 
-class Vline(QtWidgets.QFrame):
+class VLine(QtWidgets.QFrame):
     """
     This class makes a vertical line for a GUI.
     """
@@ -72,4 +76,5 @@ class Vline(QtWidgets.QFrame):
         """
         this method sets the frame style so it shows up as a vertical line.
         """
-        self.setFrameStyle(QtWidgets.QFrame.VLine)
+        self.setFrameShape(QtWidgets.QFrame.VLine)
+        self.setFrameShadow(QtWidgets.QFrame.Shadow.Sunken)

@@ -6,9 +6,11 @@
 
 """
 :author:
-    Audrey Fuex and Ayden Maher
+    Audrey Fuex, Ayden Maher and Lazarus Avila-Fisher
     ajm230018
     axf230029
+    lxa240031
+
 :synopsis:
     This module creates the layout and logic for a spotlight editor.
 
@@ -41,7 +43,7 @@ from td_maya_tools.guis.lighter import affect_light, read_light_xml, apply_trans
 from td_maya_tools.guis.maya_gui_utils import get_maya_window
 from td_maya_tools.guis import maya_gui_utils
 reload(maya_gui_utils)
-from td_maya_tools.guis.maya_gui_utils import HLine, Vline
+from td_maya_tools.guis.maya_gui_utils import HLine, VLine
 from td_maya_tools.guis.lighter import Autovivification
 
 
@@ -58,7 +60,8 @@ class SpotLightLayout(QtWidgets.QDialog):
 
     def __init__(self, shape_node=None):
         QtWidgets.QDialog.__init__(self, parent=get_maya_window())
-        self.main_vb = QtWidgets.QVBoxLayout(self)
+        self.main_vb = QtWidgets.QVBoxLayout()
+        self.main_hb = QtWidgets.QHBoxLayout(self)
         self.spotlight = shape_node
         self.intensity_le = None
         self.cone_angle_le = None
@@ -83,15 +86,19 @@ class SpotLightLayout(QtWidgets.QDialog):
             #create checkbox and place it next to the label
             self.light_cb = QtWidgets.QCheckBox()
             title_hb = QtWidgets.QHBoxLayout()
-            title_hb.addWidget(self.light_cb)
             title_hb.addWidget(light_lbl)
+            title_hb.addWidget(self.light_cb)
             title_hb.addStretch()
 
-            #Makes lines to seperate layouts
+            #Makes horizontal lines to seperate layouts
             lbl_line = HLine()
             lbl_line.make_line()
             color_line = HLine()
             color_line.make_line()
+
+            # create vertical lines to seperate layouts
+            vert_line = VLine()
+            vert_line.make_line()
 
             # Adds Widgets to main Layout
             self.main_vb.addLayout(title_hb)
@@ -99,7 +106,14 @@ class SpotLightLayout(QtWidgets.QDialog):
             self.main_vb.addLayout(self.build_color_layout())
             self.main_vb.addWidget(color_line)
             self.main_vb.addLayout(self.build_intensity_layout())
+
+            # add vb to hb and add vertical divider
+            self.main_hb.addLayout(self.main_vb)
+            self.main_hb.addWidget(vert_line)
+            self.setLayout(self.main_hb)
+
             return True
+
         else:
             cmds.warning('No spotlight in scene')
             return None
@@ -148,7 +162,6 @@ class SpotLightLayout(QtWidgets.QDialog):
         Creates GUI layout for the intensity selection
         :return: Layout created
         """
-
         # Create Layouts
         intensity_vb = QtWidgets.QVBoxLayout(self)
         label_hb = QtWidgets.QHBoxLayout()
@@ -235,9 +248,8 @@ class SpotLightLayout(QtWidgets.QDialog):
 
 class LighterGUI(QtWidgets.QDialog):
     """
-    This class creates
+    This class creates the light GUI
     """
-
     def __init__(self):
         """
         Finds the spotlight in the scene and displays the GUI interface
@@ -283,10 +295,8 @@ class LighterGUI(QtWidgets.QDialog):
                 lights_layout.addWidget(spotlight_layout, i // 3, i % 3)
                 i += 1
 
-            xml_line = Vline()
-            xml_line.make_line()
             self.main_hb.addLayout(lights_layout)
-            self.main_hb.addWidget(xml_line)
+
 
             self.main_hb.addLayout(self.build_xml_layout())
 
@@ -370,11 +380,22 @@ class LighterGUI(QtWidgets.QDialog):
 
     def apply_clicked(self):
         """
-        This method applies the
+        This method applies the xml light settings to the lights in the scene
         """
         selected = self.light_lst.selectedItems()
-        if not self.lights_dict or not selected:
-            self.display_message('No Settings', 'You must load some settings first')
+        if not self.lights_dict:
+            self.display_message('No Settings', 'You must load some '
+                                                'settings first')
+            return None
+
+        checked_layout = []
+        for layout in self.spotlight_layouts:
+            if layout.light_cb.isChecked():
+                checked_layout.append(layout)
+
+        if not checked_layout:
+            self.display_message('Settings Not Applied',
+                                 'Nothing was selected to apply the settings to')
             return None
 
         #get settings for clicked item
@@ -406,8 +427,8 @@ class LighterGUI(QtWidgets.QDialog):
                 layout.intensity_le.setText(f"{intensity}")
                 layout.cone_angle_le.setText(f"{cone_angle}")
 
-        self.display_message('Settings Applied', 'Your selected settings have been '
-                                                'applied')
+        self.display_message('Settings Applied', 'Your selected settings '
+                                                 'have been applied')
         return True
 
     def list_view_item_clicked(self):
@@ -443,7 +464,7 @@ class LighterGUI(QtWidgets.QDialog):
         return True
 
     @classmethod
-    def display_message(self, title = None, message=None):
+    def display_message(cls, title = None, message=None):
         """
         Creates a pop-up dialog box to inform the user about the selection
 
